@@ -1,0 +1,11 @@
+numpy==1.26.4
+transformers>=5.5.0
+datasets>=3.6.0
+huggingface-hub>=1.19.0
+lightning>=2.5.5
+torchmetrics>=1.8.2
+vector-quantize-pytorch>=1.23.2
+conformer>=0.3.2
+diffusers>=0.35.1
+librosa>=0.11.0
+soundfile>=0.13.1

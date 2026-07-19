@@ -1,0 +1,44 @@
+diff --git a/src/taste_s/models/submodules/unit_decoder.py b/src/taste_s/models/submodules/unit_decoder.py
+index 38fd742..717129a 100644
+--- a/src/taste_s/models/submodules/unit_decoder.py
++++ b/src/taste_s/models/submodules/unit_decoder.py
+@@ -614,8 +614,11 @@ class CosyVoice2UnitDecoderForTasteS(TasteSPreTrainedModel):
+         beam_size: int = 1,
+         ignore_eos: bool = True,
+     ):
+-        # if ignore_eos:
+-        #     weighted_scores[self.lm_decoder_units_vocab_size] = -float('Inf') # never get selected
++        if ignore_eos:
++            # EOS, dummy, and streaming-fill are all terminal during offline
++            # generation. Keep them unavailable until min_len is reached.
++            weighted_scores = weighted_scores.clone()
++            weighted_scores[self.stop_token_ids] = -float("inf")
+         # if sampling_top_p is not None:
+         #     sorted_logits, sorted_indices = torch.sort(weighted_scores, descending=True)
+         #     cumulative_probs = torch.cumsum(F.softmax(sorted_logits, dim=-1), dim=-1)
+@@ -748,16 +751,15 @@ class CosyVoice2UnitDecoderForTasteS(TasteSPreTrainedModel):
+         else:
+             cache = None
+             for i in range(max_len):
+-                lm_decoder_outputs = self.lm_decoder(
++                lm_decoder_outputs = self.lm_decoder.model(
+                     inputs_embeds=inputs_embeds,
+                     # attention_mask=torch.tril(torch.ones((1, inputs_embeds.shape[1], inputs_embeds.shape[1]), device=inputs_embeds.device)).to(torch.bool)[:, -1, :], # follow cosyvoice2 currently
+                     attention_mask=None, # modified for newer version of transformers!!
+-                    output_hidden_states=True,
+                     return_dict=True,
+                     use_cache=True,
+                     past_key_values=cache,
+                 )
+-                y_pred = lm_decoder_outputs.hidden_states[-1]
++                y_pred = lm_decoder_outputs.last_hidden_state
+                 # update cache
+                 cache = lm_decoder_outputs.past_key_values
+                 unit_logits = self.lm_decoder_unit_proj_out(y_pred[:, -1])
+@@ -792,4 +794,4 @@ class CosyVoice2UnitDecoderForTasteS(TasteSPreTrainedModel):
+         # print(output_units)
+         return output_units, output_units_lengths
+
+-        # raise NotImplementedError("generate_one_sample is not implemented yet for CosyVoice2UnitDecoderForTasteS. The implementation would be similar to forward but with auto-regressive decoding and handling of streaming if needed. Stay tuned for the implementation in the future!")
+\ No newline at end of file
++        # raise NotImplementedError("generate_one_sample is not implemented yet for CosyVoice2UnitDecoderForTasteS. The implementation would be similar to forward but with auto-regressive decoding and handling of streaming if needed. Stay tuned for the implementation in the future!")

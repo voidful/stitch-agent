@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#0d100f" />
+    <title>STITCH-S Live</title>
+    <link rel="icon" href="static/favicon.png" />
+    <link rel="stylesheet" href="static/styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true">
+            <i data-lucide="audio-waveform"></i>
+          </span>
+          <div>
+            <h1>STITCH-S Live</h1>
+            <p>Gemma 4 · Taste-S</p>
+          </div>
+        </div>
+
+        <div class="topbar-actions">
+          <div id="runtimeBadge" class="runtime-badge loading">
+            <span class="status-dot" aria-hidden="true"></span>
+            <span id="runtimeLabel">模型載入中</span>
+          </div>
+          <button id="clearBtn" class="icon-button" type="button" title="清空對話" aria-label="清空對話">
+            <i data-lucide="trash-2"></i>
+          </button>
+          <button id="settingsBtn" class="icon-button" type="button" title="通話設定" aria-label="通話設定">
+            <i data-lucide="sliders-horizontal"></i>
+          </button>
+        </div>
+      </header>
+
+      <main class="workspace">
+        <section class="live-column" aria-label="即時語音對話">
+          <div id="voiceStage" class="voice-stage" data-state="idle">
+            <img class="spectrogram" src="static/taste-s-spectrogram.png" alt="Taste-S 輸出頻譜" />
+            <canvas id="voiceCanvas" aria-hidden="true"></canvas>
+            <div class="stage-copy">
+              <span id="stageKicker" class="stage-kicker">NATIVE AUDIO</span>
+              <strong id="stageTitle">STITCH-S Live</strong>
+              <span id="stageDetail">等待模型就緒</span>
+            </div>
+          </div>
+
+          <ol id="conversation" class="conversation" aria-live="polite">
+            <li id="emptyState" class="empty-state">
+              <i data-lucide="messages-square"></i>
+              <span>新對話</span>
+            </li>
+          </ol>
+        </section>
+
+        <aside class="diagnostics" aria-label="Live 診斷">
+          <div class="diagnostics-head">
+            <div>
+              <p class="eyebrow">SESSION</p>
+              <h2>即時狀態</h2>
+            </div>
+            <span id="callClock" class="call-clock">00:00</span>
+          </div>
+
+          <dl class="metric-grid">
+            <div>
+              <dt>Transport</dt>
+              <dd id="transportMetric">連線中</dd>
+            </div>
+            <div>
+              <dt>VAD</dt>
+              <dd id="vadMetric">待機</dd>
+            </div>
+            <div>
+              <dt>首段語音</dt>
+              <dd id="latencyMetric">--</dd>
+            </div>
+            <div>
+              <dt>Codec frames</dt>
+              <dd id="frameMetric">--</dd>
+            </div>
+          </dl>
+
+          <div class="signal-block">
+            <div class="signal-label">
+              <span>Input level</span>
+              <span id="levelValue">-∞ dB</span>
+            </div>
+            <div class="level-track" aria-hidden="true">
+              <span id="levelBar"></span>
+            </div>
+          </div>
+
+          <div class="pipeline">
+            <div id="phaseAudio" class="pipeline-row" data-state="idle">
+              <span class="phase-icon"><i data-lucide="mic"></i></span>
+              <div><strong>Gemma audio</strong><span id="audioPhaseDetail">16 kHz PCM</span></div>
+            </div>
+            <div id="phaseCodec" class="pipeline-row" data-state="idle">
+              <span class="phase-icon"><i data-lucide="binary"></i></span>
+              <div><strong>16× FSQ</strong><span id="codecPhaseDetail">等待 SAY</span></div>
+            </div>
+            <div id="phaseTaste" class="pipeline-row" data-state="idle">
+              <span class="phase-icon"><i data-lucide="volume-2"></i></span>
+              <div><strong>Taste-S</strong><span id="tastePhaseDetail">24 kHz waveform</span></div>
+            </div>
+          </div>
+
+          <details class="trace-panel">
+            <summary>Model trace</summary>
+            <pre id="rawTrace">尚無輸出</pre>
+          </details>
+        </aside>
+      </main>
+
+      <footer class="call-controls">
+        <button id="muteBtn" class="control-button" type="button" title="靜音" aria-label="靜音" disabled>
+          <i data-lucide="mic"></i>
+        </button>
+        <button id="callBtn" class="call-button" type="button" title="開始通話" aria-label="開始通話" disabled>
+          <i data-lucide="mic"></i>
+        </button>
+        <button id="interruptBtn" class="control-button" type="button" title="停止回覆" aria-label="停止回覆" disabled>
+          <i data-lucide="square"></i>
+        </button>
+      </footer>
+    </div>
+
+    <dialog id="settingsDialog" class="settings-dialog">
+      <form method="dialog">
+        <header>
+          <div>
+            <p class="eyebrow">LIVE AUDIO</p>
+            <h2>通話設定</h2>
+          </div>
+          <button class="icon-button" value="cancel" title="關閉" aria-label="關閉">
+            <i data-lucide="x"></i>
+          </button>
+        </header>
+
+        <label class="setting-row">
+          <span><strong>近講音量門檻</strong><output id="vadThresholdOutput">-32 dB</output></span>
+          <input id="vadThresholdInput" type="range" min="0.010" max="0.060" step="0.001" value="0.025" />
+        </label>
+        <label class="setting-row">
+          <span><strong>斷句靜音</strong><output id="vadSilenceOutput">700 ms</output></span>
+          <input id="vadSilenceInput" type="range" min="300" max="1200" step="20" value="700" />
+        </label>
+        <label class="setting-row">
+          <span><strong>最大生成 token</strong><output id="maxTokensOutput">2048</output></span>
+          <input id="maxTokensInput" type="range" min="512" max="2048" step="256" value="2048" />
+        </label>
+        <label class="setting-toggle">
+          <strong>E2B 全程模式</strong>
+          <input id="fastLiveInput" type="checkbox" />
+        </label>
+
+        <footer>
+          <button id="resetSettingsBtn" class="secondary-button" type="button">重設</button>
+          <button id="applySettingsBtn" class="primary-button" value="default">套用</button>
+        </footer>
+      </form>
+    </dialog>
+
+    <div id="toast" class="toast" role="status"></div>
+    <script src="static/lucide.min.js"></script>
+    <script src="static/app.js?v=5" type="module"></script>
+  </body>
+</html>

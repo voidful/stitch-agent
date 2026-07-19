@@ -1,0 +1,4 @@
+generated/*.wav
+!generated/.gitkeep
+.live.pid
+live.log

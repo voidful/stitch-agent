@@ -1,0 +1,68 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Environments and credentials
+.venv*/
+venv/
+.env
+.env.*
+!.env.example
+
+# Upstream dependency fetched by scripts/bootstrap_intelligen.sh
+IntelliGen/
+
+# Editors and operating systems
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Model weights and checkpoints
+*.safetensors
+*.bin
+*.pt
+*.pth
+*.ckpt
+*.onnx
+*.engine
+*.gguf
+checkpoint-*/
+ckpt*/
+gemma4_*base/
+gemma4_*codec*/
+taste-s-*/
+serve_*/
+
+# Datasets, generated media, and experiment output
+*.parquet
+*.arrow
+*.jsonl
+*.wav
+*.flac
+*.mp3
+*.npy
+*.npz
+*.log
+*.pid
+results*/
+run_out*/
+pilot_out/
+sample_*_local/
+sft_*tokenized/
+taste_codec_full_*/
+codec_benchmark_*/
+smoke_tasks/
+tts_hub/
+third_party/
+
+# Live demo output
+webdemo/generated/*
+!webdemo/generated/.gitkeep
+webdemo/.live.pid

@@ -1,0 +1,2 @@
+-r requirements-taste-codec.txt
+-r webdemo/requirements.txt
