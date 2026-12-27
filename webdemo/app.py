@@ -210,7 +210,11 @@ async def live_socket(websocket: WebSocket) -> None:
             if pcm is not None:
                 if not session.call_active:
                     continue
-                events, utterance = session.vad.feed(pcm)
+                try:
+                    events, utterance = session.vad.feed(pcm)
+                except ValueError as exc:
+                    await session.outbound.put({"type": "error", "code": "invalid_pcm", "message": str(exc)})
+                    continue
                 for event in events:
                     if event["type"] == "vad.speech.start":
                         interrupted = session.interrupt()
@@ -231,12 +235,28 @@ async def live_socket(websocket: WebSocket) -> None:
             text = message.get("text")
             if text is None:
                 continue
-            payload = json.loads(text)
+            try:
+                payload = json.loads(text)
+                if not isinstance(payload, dict):
+                    raise ValueError
+            except ValueError:
+                await session.outbound.put(
+                    {"type": "error", "code": "invalid_json", "message": "Expected a JSON event object"}
+                )
+                continue
             message_type = payload.get("type")
 
             if message_type == "session.start":
-                session.settings = TurnSettings.from_payload(payload.get("settings"))
-                session.vad = EnergyVad(VadConfig.from_payload(payload.get("audio")))
+                try:
+                    if payload.get("settings") is not None and not isinstance(payload["settings"], dict):
+                        raise ValueError("settings must be a JSON object")
+                    config = VadConfig.from_payload(payload.get("audio"))
+                    settings = TurnSettings.from_payload(payload.get("settings"))
+                except (ValueError, TypeError, OverflowError) as exc:
+                    await session.outbound.put({"type": "error", "code": "invalid_session", "message": str(exc)})
+                    continue
+                session.settings = settings
+                session.vad = EnergyVad(config)
                 session.call_active = True
                 await session.outbound.put(
                     {

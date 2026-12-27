@@ -36,6 +36,18 @@ class EnergyVadTests(unittest.TestCase):
                 utterances.append(utterance)
         return events, utterances
 
+    def test_malformed_frame_does_not_advance_speech_detection(self) -> None:
+        vad = EnergyVad(VadConfig())
+        before = vad.noise_floor
+        with self.assertRaises(ValueError):
+            vad.feed(self.pcm_chunk(0.1) + b"\x80")
+        self.assertEqual(vad.noise_floor, before)
+        self.assertFalse(vad.in_speech)
+        self.assertEqual(vad.feed(self.pcm_chunk(0)), ([], None))
+        for config in [{"channels": 2}, {"format": "f32le"}, {"sampleRate": 16000.1}]:
+            with self.assertRaises(ValueError):
+                VadConfig.from_payload(config)
+
     def test_default_profile_ignores_quiet_distant_audio(self) -> None:
         vad = EnergyVad(VadConfig())
 

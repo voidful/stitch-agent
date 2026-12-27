@@ -5,6 +5,8 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from webdemo.pcm_protocol import check_input_format, input_samples
+
 
 @dataclass
 class VadConfig:
@@ -18,12 +20,16 @@ class VadConfig:
 
     @classmethod
     def from_payload(cls, payload: dict | None) -> "VadConfig":
+        if payload is not None and not isinstance(payload, dict):
+            raise ValueError("audio must be a JSON object")
         payload = payload or {}
-        sample_rate = int(payload.get("sampleRate", 16_000))
-        if sample_rate != 16_000:
-            raise ValueError(f"Live audio must be 16 kHz PCM, got {sample_rate}")
+        check_input_format(
+            payload.get("sampleRate", 16_000),
+            payload.get("channels", 1),
+            payload.get("format", "s16le"),
+        )
         return cls(
-            sample_rate=sample_rate,
+            sample_rate=16_000,
             threshold=min(max(float(payload.get("vadThreshold", 0.025)), 0.008), 0.1),
             speech_start_ms=min(
                 max(int(payload.get("speechStartMs", 180)), 100), 600
@@ -66,13 +72,8 @@ class EnergyVad:
         return max(self.config.threshold * 0.55, self.threshold * 0.7)
 
     def feed(self, chunk: bytes) -> tuple[list[dict], bytes | None]:
-        if len(chunk) < 2:
-            return [], None
-        if len(chunk) % 2:
-            chunk = chunk[:-1]
+        input_samples(chunk)  # Reject the entire frame before changing VAD state.
         pcm = np.frombuffer(chunk, dtype="<i2")
-        if pcm.size == 0:
-            return [], None
         samples = pcm.astype(np.float32) / 32768.0
         rms = float(np.sqrt(np.mean(samples * samples, dtype=np.float64)))
         events: list[dict] = []

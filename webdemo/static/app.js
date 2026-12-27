@@ -226,6 +226,8 @@ function sessionPayload() {
     type: "session.start",
     audio: {
       sampleRate: TARGET_SAMPLE_RATE,
+      channels: 1,
+      format: "s16le",
       vadThreshold: state.settings.vadThreshold,
       speechStartMs: 180,
       silenceMs: state.settings.vadSilenceMs,
@@ -314,10 +316,10 @@ function downsampleBuffer(buffer, inputRate, outputRate) {
 }
 
 function floatToPcm16(samples) {
-  const pcm = new Int16Array(samples.length);
+  const pcm = new DataView(new ArrayBuffer(samples.length * 2));
   for (let index = 0; index < samples.length; index += 1) {
     const value = Math.max(-1, Math.min(1, samples[index]));
-    pcm[index] = value < 0 ? value * 0x8000 : value * 0x7fff;
+    pcm.setInt16(index * 2, value < 0 ? value * 0x8000 : value * 0x7fff, true);
   }
   return pcm;
 }
@@ -833,6 +835,10 @@ function handleServerEvent(message) {
     case "session.cleared":
       break;
     case "error":
+      if (["invalid_pcm", "invalid_session", "invalid_json"].includes(message.code)) {
+        showToast(message.message || "請確認輸入格式");
+        break;
+      }
       state.processing = false;
       setStage("error", "推論失敗", message.message || "未知錯誤", "ERROR");
       for (const phase of [elements.phaseAudio, elements.phaseCodec, elements.phaseTaste]) {

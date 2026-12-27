@@ -33,6 +33,20 @@ tokens named `<a_0>` through the codebook-specific ranges.
 Large datasets, checkpoints, generated audio, and training outputs are not
 stored in this Git repository. Keep them on local storage or Hugging Face.
 
+## Check a live input without a model
+
+From the repository root, use the standard library to check the framing
+of one client message. This does not open a socket, microphone or file.
+
+```bash
+python -m webdemo.pcm_protocol --milliseconds 20 --json
+```
+
+A 20 ms frame at 16 kHz contains 320 signed little-endian mono samples,
+or 640 bytes. The browser sends **raw PCM**. The server sends a different
+format with a header. See the [live protocol and offline checks](webdemo/README.md#client-input)
+for the session event, a minimal sender example and error recovery.
+
 ## Requirements
 
 - Linux and Python 3.12

@@ -47,6 +47,57 @@ export DEMO_MAX_TOOL_ROUNDS=3
 export DEMO_TOOL_TIMEOUT_SECONDS=12
 ```
 
+## Client input
+
+Run these from the repository root. The checker only needs Python.
+The first two commands construct silence in memory. The last one checks
+a single local message before transmission.
+
+```bash
+python -m webdemo.pcm_protocol
+python -m webdemo.pcm_protocol --milliseconds 40 --json
+python -m webdemo.pcm_protocol --input frame.pcm
+```
+
+| Direction | WebSocket payload | Time and size |
+| --- | --- | --- |
+| Client to `/ws/live` | Raw signed 16-bit little-endian mono PCM at 16,000 Hz | 10, 20 and 40 ms are 160, 320 and 640 samples, or 320, 640 and 1,280 bytes |
+| Server to client | 32-byte `STPC` header followed by PCM S16LE at the announced rate | 40 ms per output packet, except a possible shorter last packet |
+
+The client frame length can vary. The browser downsamples each input
+buffer and sends the complete PCM samples. Do not add a WAV container,
+a server header, a JSON wrapper or Base64. Raw bytes cannot establish the
+actual sample rate, channels or sample format. Verify those at capture.
+The checker rejects empty or partial samples and recognizable WAV or STPC
+headers. A successful framing check does not measure speech quality.
+
+### Send a synthetic frame
+
+For a connected client, wait for `session.ready` and send this text event.
+The server also accepts the existing client defaults when the audio fields are omitted.
+
+```json
+{"type":"session.start","audio":{"sampleRate":16000,"channels":1,"format":"s16le"}}
+```
+
+After `session.started` use one binary message per chunk. This example assumes
+an asynchronous WebSocket client named `socket` with a `send` method.
+
+```python
+import struct
+
+frame = struct.pack("<320h", *([0] * 320))
+assert len(frame) == 640
+await socket.send(frame)
+```
+
+Silence alone does not start a speech turn. Finish by sending the text
+event `{"type":"session.stop"}`. For `error` events, check the `code`.
+An `invalid_session` or `invalid_json` event leaves the current session
+unchanged. Correct the configuration or event and retry. An `invalid_pcm`
+event discards just that entire message, so the next complete frame is
+accepted on the same connection. Discarded samples are not carried over.
+
 ## Run With HTTPS Share
 
 ```bash
