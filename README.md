@@ -17,6 +17,8 @@ Only content inside `<SAY>` is synthesized. Each text position carries 16 FSQ
 codes. Gemma's vocabulary is expanded with `16 x 6561 = 104,976` codec special
 tokens named `<a_0>` through the codebook-specific ranges.
 
+[Documentation](docs) · [Dependencies](requirements.txt) · [Model card](model_card.md) · [Evaluation](evaluate.py)
+
 ## Repository Layout
 
 | Path | Purpose |
